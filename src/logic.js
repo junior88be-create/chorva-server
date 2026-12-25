@@ -96,7 +96,38 @@ export const lastTally = (st, tur) => st.tallies.reduce((m, t) => (t.tur === tur
 
 export function todayTasks(st, today) {
   const u = ukolTasks(st, today).filter((t) => t.left <= t.plan.leadDays);
-  return [...u, ...lawTasks(st, today)].sort((a, b) => a.left - b.left);
+  return [...u, ...lawTasks(st, today), ...tugishTasks(st, today)].sort((a, b) => a.left - b.left);
+}
+
+// ---------- Homiladorlik ----------
+// Har bir homiladorlik alohida yozuv: { id, animalId, sana (aniqlangan), usul, qochSana, kutilgan, soni, otaId, izoh,
+// holat: bor | tugdi | tushdi | yoq, yopildi, bolalar }. Oldingilari tarix bo'lib qoladi.
+export const HOMILA_USUL = { uzi: 'UZI (ultratovush)', vet: "Veterinar ko'rigi", belgi: 'Tashqi belgilari' };
+export const HOMILA_YOPIQ = { tugdi: "Tug'di", tushdi: 'Homila tushdi', yoq: 'Homilador emas ekan' };
+export const homilaOf = (st, id) => (st.homilalar ?? []).find((h) => h.animalId === id && h.holat === 'bor') ?? null;
+export const homilaTarix = (st, id) => (st.homilalar ?? []).filter((h) => h.animalId === id && h.holat !== 'bor').sort((a, b) => ((a.yopildi ?? a.sana) < (b.yopildi ?? b.sana) ? 1 : -1));
+// Homilador bo'la oladigan: podadagi urg'ochi, qo'zi yoki buzoq emas.
+export const homilaMumkin = (a, today) => a.status === 'bor' && a.sex === 'u' && groupOf(a, today) !== T[a.tur].yosh;
+export const kutilganSana = (tur, qochSana) => (qochSana ? addDays(qochSana, T[tur].homilaKun) : null);
+export const homiladorlar = (st, tur) => active(st, tur).map((a) => ({ a, h: homilaOf(st, a.id) })).filter((x) => x.h)
+  .sort((x, y) => (x.h.kutilgan ?? '9') < (y.h.kutilgan ?? '9') ? -1 : (x.h.kutilgan ?? '9') > (y.h.kutilgan ?? '9') ? 1 : tagSort(x.a, y.a));
+// Bola tug'ildi deb yozilganda onaning homiladorligi yopiladi. Egizaklar alohida yozilsa (jinsi har xil), bolalar soni qo'shiladi.
+export function tugdi(st, damId, date, n) {
+  const l = (st.homilalar ??= []), h = l.find((x) => x.animalId === damId && x.holat === 'bor');
+  if (h) return Object.assign(h, { holat: 'tugdi', yopildi: date, bolalar: n });
+  const t = l.filter((x) => x.animalId === damId && x.holat === 'tugdi' && x.yopildi === date).pop();
+  if (t) t.bolalar = (t.bolalar ?? 0) + n;
+  return t ?? null;
+}
+// Tug'ishiga 14 kun qolganlar bitta ishga yig'iladi. Kutilgan kun o'tib ketsa ham ishda turadi: kimdir yopguncha.
+export const TUGISH_OLDIN = 14;
+export function tugishTasks(st, today) {
+  const out = [];
+  for (const tur of TURLAR) {
+    const l = homiladorlar(st, tur).filter((x) => x.h.kutilgan && diffDays(x.h.kutilgan, today) <= TUGISH_OLDIN);
+    if (l.length) out.push({ type: 'tugish', tur, ids: l.map((x) => x.a.id), to: l[0].h.kutilgan, left: diffDays(l[0].h.kutilgan, today) });
+  }
+  return out;
 }
 
 // Xatlovni yakunlash: ko'rilganlar topildi, qolganlari "topilmadi" deb belgilanadi.
@@ -203,6 +234,9 @@ export function buildNotifications(st, now = new Date(), horizon = 120) {
     const w = tagWindow(a.birth);
     for (const d of new Set([w.from, addDays(w.from, 14), addDays(w.to, -3), w.to])) put(d, `${T[a.tur].Bola} ${a.tag}: birkalash muddati ${fmtDay(w.to, today)}gacha`);
   }
+  for (const { a, h } of TURLAR.flatMap((t) => homiladorlar(st, t))) if (h.kutilgan) {
+    for (const n of [7, 1, 0]) put(addDays(h.kutilgan, -n), `${T[a.tur].nom} №${a.tag}: ${n === 0 ? "bugun tug'ishi kutilmoqda" : n === 1 ? "ertaga tug'ishi kutilmoqda" : `tug'ishiga ${n} kun qoldi`}`);
+  }
   for (const t of lawTasks(st, today)) if (t.type === 'chiqarish') {
     const a = st.animals.find((x) => x.id === t.ids[0]);
     for (const n of [5, 3, 1, 0]) put(addDays(t.to, -n), `${T[a.tur].nom} №${a.tag}: ${fmtDay(t.to, today)}gacha hisobdan chiqaring`);
@@ -231,7 +265,7 @@ export function toCsv(st, kind, today) {
     : kind === 'ukol'
     ? [['Sana', 'Turi', 'Ukol yoki ishlov', 'Doza', 'Bosh soni', 'Birkalar', 'Seriya', 'Veterinar', 'Izoh'],
       ...[...st.records].sort((a, b) => (a.date < b.date ? -1 : 1)).map((r) => [r.date, turi(st.animals.find((a) => a.id === r.animalIds[0])), r.planName, r.doseNo, r.animalIds.length, r.animalIds.map(tagOf).join(' '), r.series, r.vet, r.note])]
-    : [['Turi', 'Birka', 'Guruh', 'Jinsi', "Tug'ilgan sana", 'Zoti', 'Onasi', 'Davlat raqami', 'Holati', 'Chiqim sanasi', "Oxirgi ko'rilgan", 'Oxirgi vazni, kg', 'Tortilgan sana', 'Izoh'],
-      ...TURLAR.flatMap((t) => st.animals.filter((a) => a.tur === t).sort(tagSort)).map((a) => [turi(a), a.tag, GROUPS[groupOf(a, a.outDate ?? today)], a.sex === 'e' ? 'Erkak' : "Urg'ochi", a.birth, a.breed, a.damId ? tagOf(a.damId) : '', a.gosId, a.status === 'bor' ? (a.missingSince ? 'Topilmadi' : 'Bor') : OUT[a.status], a.outDate, a.lastSeen, num(weighsOf(st, a.id)[0]?.kg), weighsOf(st, a.id)[0]?.date, a.note])];
+    : [['Turi', 'Birka', 'Guruh', 'Jinsi', "Tug'ilgan sana", 'Zoti', 'Onasi', 'Davlat raqami', 'Holati', 'Chiqim sanasi', "Oxirgi ko'rilgan", 'Oxirgi vazni, kg', 'Tortilgan sana', 'Homilador', "Tug'ishi kutilmoqda", 'Izoh'],
+      ...TURLAR.flatMap((t) => st.animals.filter((a) => a.tur === t).sort(tagSort)).map((a) => { const h = a.status === 'bor' ? homilaOf(st, a.id) : null; return [turi(a), a.tag, GROUPS[groupOf(a, a.outDate ?? today)], a.sex === 'e' ? 'Erkak' : "Urg'ochi", a.birth, a.breed, a.damId ? tagOf(a.damId) : '', a.gosId, a.status === 'bor' ? (a.missingSince ? 'Topilmadi' : 'Bor') : OUT[a.status], a.outDate, a.lastSeen, num(weighsOf(st, a.id)[0]?.kg), weighsOf(st, a.id)[0]?.date, h ? 'Ha' : '', h?.kutilgan, a.note]; })];
   return '﻿' + rows.map((r) => r.map(q).join(';')).join('\r\n');
 }

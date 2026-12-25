@@ -5,8 +5,9 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:
 import { join } from 'node:path';
 import { boshNusxa } from '../src/sinx.js';
 import { localDay } from '../src/dates.js';
+import { ROLLAR } from '../src/huquq.js';
 
-export const ROLLAR = ['egasi', 'xodim', 'rahbar'];
+export { ROLLAR };
 
 export function baza(papka) {
   mkdirSync(join(papka, 'foto'), { recursive: true }); mkdirSync(join(papka, 'zaxira'), { recursive: true });
@@ -16,7 +17,9 @@ export function baza(papka) {
     create table if not exists azolar (tg_id integer primary key, ism text not null default '', username text, rol text not null, qoshildi text not null, korindi text);
     create table if not exists takliflar (kod text primary key, rol text not null, yaratildi text not null, tugaydi text not null, bir_martalik integer not null default 0);
     create table if not exists kv (k text primary key, v text);
-    create table if not exists jurnal (id integer primary key autoincrement, vaqt text not null, kim text, rev integer, hajm integer);`);
+    create table if not exists jurnal (id integer primary key autoincrement, vaqt text not null, kim text, rev integer, hajm integer);
+    -- 1.7 gacha bitta "xodim" roli bor edi: u endi yordamchi (huquqlari bir xil)
+    update azolar set rol = 'yordamchi' where rol = 'xodim'; update takliflar set rol = 'yordamchi' where rol = 'xodim';`);
   const q = (sql) => db.prepare(sql), hozir = () => new Date().toISOString();
 
   const h = {
@@ -33,7 +36,7 @@ export function baza(papka) {
       return vaqt;
     },
     azo: (id) => q('select * from azolar where tg_id = ?').get(id),
-    azolar: () => q("select * from azolar order by case rol when 'egasi' then 0 when 'xodim' then 1 else 2 end, qoshildi").all(),
+    azolar: () => q("select * from azolar order by case rol when 'egasi' then 0 when 'yurituvchi' then 1 when 'yordamchi' then 2 when 'chopon' then 3 else 4 end, qoshildi").all(),
     egasiSoni: () => q("select count(*) n from azolar where rol = 'egasi'").get().n,
     azoYoz(id, ism, username, rol) {
       q(`insert into azolar (tg_id, ism, username, rol, qoshildi, korindi) values (?, ?, ?, ?, ?, ?)

@@ -2,8 +2,9 @@
 // Vazifasi: taklif havolasi bilan kelganni fermaga qo'shish, ilovani ochish tugmasini berish,
 // menyu tugmasini tunnelning hozirgi manziliga yo'naltirish va guruhga xabar yuborish.
 import { randomBytes } from 'node:crypto';
+import { QISQA } from '../src/huquq.js';
 
-export const ROL_NOMI = { egasi: 'egasi', xodim: 'xodim', rahbar: "rahbar (faqat ko'radi)" };
+export const ROL_NOMI = { ...QISQA, rahbar: "rahbar (faqat ko'radi)" };
 const ALIFBO = 'abcdefghjkmnpqrstuvwxyz23456789';
 export const kodYasa = (n = 12) => [...randomBytes(n)].map((b) => ALIFBO[b % ALIFBO.length]).join('');
 

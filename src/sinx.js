@@ -4,7 +4,8 @@
 // har xil maydonini (masalan, biri izohini, biri holatini) o'zgartirsa, ikkalasi ham saqlanadi.
 // Bu faylni ilova ham, server ham ishlatadi.
 
-export const ROYXATLAR = ['animals', 'plans', 'records', 'tallies', 'weighs'];
+// homilalar 1.7 da qo'shilgan: eski bazada va eski qurilmada bu ro'yxat yo'q, shuning uchun hamma joyda "?? []".
+export const ROYXATLAR = ['animals', 'plans', 'records', 'tallies', 'weighs', 'homilalar'];
 // Ferma uchun umumiy sozlamalar. Qolganlari (ko'rilayotgan tur, xatlov usuli, bot kaliti, navbat) qurilmaning o'zida qoladi.
 const SOZLAMA = ['digestHour', 'tallyEvery', 'tallyHour', 'vetName', 'vetPhone', 'script'];
 const TG = ['chatId', 'chatTitle', 'eslatma'];
@@ -26,7 +27,7 @@ export function qoy(st, u) {
   st.farm = u.farm; st.onboarded = !!u.onboarded || !!st.onboarded;
   for (const k of ROYXATLAR) {
     const bor = new Map((st[k] ?? []).map((x) => [x.id, x]));
-    st[k] = u[k].map((x) => {
+    st[k] = (u[k] ?? []).map((x) => {
       const o = bor.get(x.id); if (!o) return structuredClone(x);
       for (const m of Object.keys(o)) if (!(m in x)) delete o[m];
       return Object.assign(o, structuredClone(x));
@@ -53,8 +54,8 @@ export function farq(a, b) {
   const s = {}; for (const k of kalitlar(a.sozlama, b.sozlama)) if (!teng(a.sozlama?.[k], b.sozlama?.[k])) s[k] = b.sozlama?.[k] ?? null;
   if (Object.keys(s).length) d.sozlama = s;
   for (const k of ROYXATLAR) {
-    const eski = new Map(a[k].map((x) => [x.id, x])), bor = new Set(), yangi = [], ozg = [];
-    for (const x of b[k]) {
+    const eski = new Map((a[k] ?? []).map((x) => [x.id, x])), bor = new Set(), yangi = [], ozg = [];
+    for (const x of b[k] ?? []) {
       bor.add(x.id); const o = eski.get(x.id);
       if (!o) yangi.push(x);
       else if (!teng(o, x)) { const f = {}; for (const m of kalitlar(o, x)) if (!teng(o[m], x[m])) f[m] = x[m] ?? null; ozg.push({ id: x.id, f }); }
@@ -76,7 +77,7 @@ export function qol(u, d) {
   for (const k of ROYXATLAR) {
     const x = d.l?.[k]; if (!x) continue;
     const och = new Set(x.och ?? []), ozg = new Map((x.ozg ?? []).map((o) => [o.id, o.f])), l = [], joy = new Map();
-    for (const it of u[k]) { if (och.has(it.id)) continue; const f = ozg.get(it.id); joy.set(it.id, l.length); l.push(f ? { ...it, ...f } : it); }
+    for (const it of u[k] ?? []) { if (och.has(it.id)) continue; const f = ozg.get(it.id); joy.set(it.id, l.length); l.push(f ? { ...it, ...f } : it); }
     for (const it of x.yangi ?? []) { const i = joy.get(it.id); if (i === undefined) { joy.set(it.id, l.length); l.push(it); } else l[i] = { ...l[i], ...it }; }
     n[k] = l;
   }

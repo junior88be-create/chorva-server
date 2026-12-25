@@ -17,6 +17,7 @@ import { bot as botYasa, kodYasa } from './bot.mjs';
 import { tunel } from './tunel.mjs';
 import { boshmi, holatga, qol, tekshir } from '../src/sinx.js';
 import { tgReminders } from '../src/logic.js';
+import { boshqaradi, huquqlar, jadvalTozala, yetmaydi, yetmasMatn } from '../src/huquq.js';
 import { toCyr } from '../src/translit.js';
 
 const BU = dirname(fileURLToPath(import.meta.url));
@@ -43,6 +44,7 @@ function ozgartir(d, kim) { // farqni bazaga yozadi; o'zgarish bo'lsa true
   const yangilandi = db.yozHolat(H.rev + 1, u, kim); H = { rev: H.rev + 1, u, yangilandi }; return true;
 }
 const tr = (s) => (H.u.sozlama?.script === 'kirill' ? toCyr(s) : s);
+const jadval = () => { try { return jadvalTozala(JSON.parse(db.kv('huquq') ?? 'null')); } catch { return jadvalTozala(null); } }; // egasi o'zgartirgan huquqlar
 let manzil = arg.has('--tunnelsiz') ? `http://127.0.0.1:${PORT}` : db.kv('url');
 const bot = botYasa(cfg.token, {
   db, tr, log, ferma: () => H.u.farm, url: () => manzil,
@@ -103,9 +105,10 @@ async function api(req, res, yol) {
   if (yol === '/api/salom') return json(req, res, 200, { ilova: 'chorvadaftari', ok: true });
   const k = kim(req);
   if (k.xato) return xato(req, res, k.xato, k.matn, k.yoq ? { yoq: true, bot: bot.nomi() } : {});
-  const yoza = k.rol !== 'rahbar', egasi = k.rol === 'egasi', M = req.method;
+  // h: shu odam qila oladigan ishlar, b: qaysi roldagilarni qo'sha va boshqara oladi
+  const h = huquqlar(k.rol, jadval()), b = boshqaradi(k.rol, h), yoza = h.length > 0, egasi = k.rol === 'egasi', M = req.method;
 
-  if (yol === '/api/men' && M === 'GET') return json(req, res, 200, { id: k.id, ism: k.ism, rol: k.rol, ferma: H.u.farm, bot: bot.nomi() });
+  if (yol === '/api/men' && M === 'GET') return json(req, res, 200, { id: k.id, ism: k.ism, rol: k.rol, huquq: h, boshqaradi: b, ferma: H.u.farm, bot: bot.nomi() });
   if (yol === '/api/holat' && M === 'GET') return json(req, res, 200, { id: BAZA, rev: H.rev, u: H.u, yangilandi: H.yangilandi });
 
   if (yol === '/api/sinx' && M === 'POST') {
@@ -115,6 +118,10 @@ async function api(req, res, yol) {
     if (!boshmi(d)) {
       if (!yoza) return xato(req, res, 403, "Sizda faqat ko'rish huquqi bor.");
       try { tekshir(d); } catch (e) { return xato(req, res, 400, "O'zgarish o'qilmadi: " + e.message); }
+      // Huquqi yetmagan o'zgarish yozilmaydi. 403 emas: ilova "fermaga qo'shilmagansiz" deb yopilib qolmasin,
+      // serverdagi ro'yxatni olib, odamga sababini ko'rsatsin.
+      const y = yetmaydi(d, h, H.u);
+      if (y.length) { log(`rad etildi: ${k.qurilma}:${k.id} ${k.rol}, ${y.map((x) => x[0]).join(', ')}`); return json(req, res, 200, { id: BAZA, rev: H.rev, u: H.u, yangilandi: H.yangilandi, rad: yetmasMatn(y), huquq: h }); }
       ozgartir(d, `${k.qurilma}:${k.id}`);
     }
     return json(req, res, 200, rev === H.rev ? { id: BAZA, rev: H.rev } : { id: BAZA, rev: H.rev, u: H.u, yangilandi: H.yangilandi });
@@ -122,7 +129,7 @@ async function api(req, res, yol) {
 
   const fm = yol.match(FOTO);
   if (fm && M === 'GET') { const f = db.fotoYol(fm[1]); if (!existsSync(f)) return xato(req, res, 404, 'Foto yo\'q'); res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=31536000, immutable' }); return res.end(readFileSync(f)); }
-  if (fm && M === 'PUT') { if (!yoza) return xato(req, res, 403, "Faqat ko'rish huquqi."); const b = await tana(req, 4e6); if (b[0] !== 0xff || b[1] !== 0xd8) return xato(req, res, 400, 'JPEG emas'); writeFileSync(db.fotoYol(fm[1]), b); return json(req, res, 200, { ok: true }); }
+  if (fm && M === 'PUT') { if (!h.includes('vazn')) return xato(req, res, 403, "Foto yuklash huquqi yo'q."); const b = await tana(req, 4e6); if (b[0] !== 0xff || b[1] !== 0xd8) return xato(req, res, 400, 'JPEG emas'); writeFileSync(db.fotoYol(fm[1]), b); return json(req, res, 200, { ok: true }); }
   if (yol === '/api/foto/kerak' && M === 'POST') { const { ids } = await jsonTana(req, 2e5); return json(req, res, 200, { yoq: (Array.isArray(ids) ? ids : []).filter((i) => /^[a-z0-9]{6,24}$/.test(i) && !existsSync(db.fotoYol(i))) }); }
 
   if (yol === '/api/xabar' && M === 'POST') { // Telegram'dagi ilovada qilingan ish hisoboti guruhga
@@ -133,17 +140,29 @@ async function api(req, res, yol) {
     return json(req, res, 200, { ok: true });
   }
 
-  if (yol === '/api/xodimlar' && M === 'GET') { if (!egasi) return xato(req, res, 403, 'Faqat egasi uchun.'); db.eskiTakliflar(); return json(req, res, 200, { azolar: db.azolar(), takliflar: db.takliflar(), bot: bot.nomi() }); }
-  if (yol === '/api/taklif' && M === 'POST') {
+  // Xodimlar: egasi hammani boshqaradi; "xodim" huquqi bor ish yurituvchi faqat yordamchi va cho'ponni.
+  const xodimYoq = () => xato(req, res, 403, "Xodimlarni boshqarish huquqi yo'q.");
+  if (yol === '/api/xodimlar' && M === 'GET') { if (!b.length) return xodimYoq(); db.eskiTakliflar(); return json(req, res, 200, { azolar: db.azolar(), takliflar: db.takliflar().filter((t) => b.includes(t.rol)), bot: bot.nomi(), ...(egasi && { jadval: jadval() }) }); }
+  if (yol === '/api/huquq' && M === 'GET') { if (!egasi) return xato(req, res, 403, 'Faqat egasi uchun.'); return json(req, res, 200, { jadval: jadval() }); }
+  if (yol === '/api/huquq' && M === 'POST') {
     if (!egasi) return xato(req, res, 403, 'Faqat egasi uchun.');
-    const { rol } = await jsonTana(req, 1e3); if (!['xodim', 'rahbar'].includes(rol)) return xato(req, res, 400, 'Rol noto\'g\'ri');
+    const { jadval: j } = await jsonTana(req, 4e3), t = jadvalTozala(j); db.kvYoz('huquq', JSON.stringify(t)); log('huquqlar o\'zgartirildi'); return json(req, res, 200, { jadval: t });
+  }
+  if (yol === '/api/taklif' && M === 'POST') {
+    if (!b.length) return xodimYoq();
+    const { rol } = await jsonTana(req, 1e3); if (rol === 'egasi' || !b.includes(rol)) return xato(req, res, 400, 'Rol noto\'g\'ri');
     const nom = bot.nomi(); if (!nom) return xato(req, res, 503, "Bot hali Telegram'ga ulanmadi. Birozdan keyin qayta urining.");
     const kod = kodYasa(14); db.taklifYoz(kod, rol, 7); return json(req, res, 200, { kod, havola: `https://t.me/${nom}?start=${kod}` });
   }
-  if (yol === '/api/taklif-ochir' && M === 'POST') { if (!egasi) return xato(req, res, 403, 'Faqat egasi uchun.'); const { kod } = await jsonTana(req, 1e3); db.taklifOchir(String(kod)); return json(req, res, 200, { ok: true }); }
+  if (yol === '/api/taklif-ochir' && M === 'POST') {
+    if (!b.length) return xodimYoq();
+    const { kod } = await jsonTana(req, 1e3), t = db.taklif(String(kod)); if (t && !b.includes(t.rol)) return xodimYoq();
+    db.taklifOchir(String(kod)); return json(req, res, 200, { ok: true });
+  }
   if (yol === '/api/xodim' && M === 'POST') {
-    if (!egasi) return xato(req, res, 403, 'Faqat egasi uchun.');
+    if (!b.length) return xodimYoq();
     const { id, rol, ochir } = await jsonTana(req, 1e3), a = db.azo(Number(id)); if (!a) return xato(req, res, 404, 'Bunday xodim yo\'q');
+    if (!b.includes(a.rol) || (!ochir && !b.includes(rol))) return xodimYoq();
     if (a.rol === 'egasi' && (ochir || rol !== 'egasi') && db.egasiSoni() < 2) return xato(req, res, 409, "Fermada kamida bitta egasi qolishi kerak.");
     if (ochir) db.azoOchir(a.tg_id); else if (ROLLAR.includes(rol)) db.rolYoz(a.tg_id, rol); else return xato(req, res, 400, 'Rol noto\'g\'ri');
     return json(req, res, 200, { ok: true });
