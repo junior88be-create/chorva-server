@@ -38,8 +38,8 @@
   },
   {
    "yol": "server/tunel.mjs",
-   "sha256": "7d901d22ea3b74dd42e35da69630fa3e65943c02aad7b122f9d60d4b92d06bc6",
-   "hajm": 2162
+   "sha256": "9f5c78875dc208ed9ea217857039309a6f78422ad494ad6d74bc3f0186724af5",
+   "hajm": 2806
   },
   {
    "yol": "src/dates.js",
