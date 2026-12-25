@@ -47,6 +47,11 @@
    "hajm": 1780
   },
   {
+   "yol": "src/huquq.js",
+   "sha256": "33a8cd51527c9b88029021b7ac05d0359f6067dfafb0add71ce1de8163000f40",
+   "hajm": 4254
+  },
+  {
    "yol": "src/logic.js",
    "sha256": "1eda7c61fe24275b4d339a6e6bfadbc5ca1ecebf08c348f98d3e2009f691c020",
    "hajm": 18429
