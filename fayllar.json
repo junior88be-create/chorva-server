@@ -1,5 +1,5 @@
 {
- "versiya": "1.7.0",
+ "versiya": "1.7.1",
  "fayllar": [
   {
    "yol": "package.json",
@@ -52,19 +52,29 @@
    "hajm": 1159
   },
   {
+   "yol": "server/manzil.mjs",
+   "sha256": "aecb813da822d1b52efcdf0bfe71c44b5cc0cfbe6401bf17bfc12557dda38eed",
+   "hajm": 3689
+  },
+  {
    "yol": "server/oqing.txt",
    "sha256": "da54024345461212bfe7f905ecb843c4c9af0984566021e5db1ca8553c443024",
    "hajm": 2224
   },
   {
    "yol": "server/server.mjs",
-   "sha256": "3d1634679bd6a82b0c751a2cd2bd68b44952dc91788fb1899058d64e7f75a771",
-   "hajm": 15976
+   "sha256": "952b713837c316341ec949a6f78cda7e35ce3d71ef56b8591a0f99ae286c6f8b",
+   "hajm": 16427
   },
   {
    "yol": "server/tunel.mjs",
    "sha256": "9f5c78875dc208ed9ea217857039309a6f78422ad494ad6d74bc3f0186724af5",
    "hajm": 2806
+  },
+  {
+   "yol": "src/bulut.js",
+   "sha256": "bf689bf7c82d5dfd3a076938be8c18937410098d2c2de5a7f4f84a4417d2e7c7",
+   "hajm": 7441
   },
   {
    "yol": "src/dates.js",
@@ -98,8 +108,8 @@
   },
   {
    "yol": "tg-www/app.js",
-   "sha256": "f269cc9216b53ef968e0bfb5dbc017a2715d25f967dc2b218dc09868d0fc782a",
-   "hajm": 156189
+   "sha256": "6db885eddd322e9eaa5587f3fcf584ef52aeae2493cd718ea1d17c48c4f2baf3",
+   "hajm": 156373
   },
   {
    "yol": "tg-www/golos-text-cyrillic-ext-wght-normal.woff2",

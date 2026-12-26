@@ -15,6 +15,7 @@ import { baza, ROLLAR } from './baza.mjs';
 import { apk, initData } from './auth.mjs';
 import { bot as botYasa, kodYasa } from './bot.mjs';
 import { tunel } from './tunel.mjs';
+import { doimiyManzil } from './manzil.mjs';
 import { boshmi, holatga, qol, tekshir } from '../src/sinx.js';
 import { tgReminders } from '../src/logic.js';
 import { boshqaradi, huquqlar, jadvalTozala, yetmaydi, yetmasMatn } from '../src/huquq.js';
@@ -46,8 +47,10 @@ function ozgartir(d, kim) { // farqni bazaga yozadi; o'zgarish bo'lsa true
 const tr = (s) => (H.u.sozlama?.script === 'kirill' ? toCyr(s) : s);
 const jadval = () => { try { return jadvalTozala(JSON.parse(db.kv('huquq') ?? 'null')); } catch { return jadvalTozala(null); } }; // egasi o'zgartirgan huquqlar
 let manzil = arg.has('--tunnelsiz') ? `http://127.0.0.1:${PORT}` : db.kv('url');
+// Tugmalar ochadigan manzil: odatda o'zgarmaydigan sahifa (manzil.mjs). Botsiz yoki tunnelsiz ishlaganda bulutga yozilmaydi.
+const dm = arg.has('--botsiz') || arg.has('--tunnelsiz') ? null : doimiyManzil(cfg.token, { db, log, menyu: (u) => bot.menyu(u), api: process.env.CHORVA_MANZIL_API });
 const bot = botYasa(cfg.token, {
-  db, tr, log, ferma: () => H.u.farm, url: () => manzil,
+  db, tr, log, ferma: () => H.u.farm, url: () => dm?.ochish() ?? manzil,
   guruh(g) { // fermaning egasi botni guruhga qo'shdi yoki bot guruhdan chiqarildi
     const s = H.u.sozlama ?? {};
     if (g.chiqdi) { if (s.tg_chatId === g.id && ozgartir({ sozlama: { tg_chatId: '', tg_chatTitle: '' } }, 'bot')) log('guruh uzildi'); return; }
@@ -199,17 +202,18 @@ setInterval(eslatma, 60e3);
 // Kompyuter yoqilganda internet hali ulanmagan bo'lishi mumkin: bot ulanguncha har 30 soniyada qayta urinadi.
 const botBoshla = () => bot.boshla().then((m) => log(`bot: @${m.username}`)).catch((e) => { log('bot ishga tushmadi, 30 soniyadan keyin qayta: ' + xavfsiz(e.message)); setTimeout(botBoshla, 30000); });
 if (!arg.has('--botsiz')) botBoshla();
-// Yangi internet manzili bazaga yoziladi va botning menyu tugmasiga qo'yiladi. Telegram qabul qilmasa, bot o'zi
-// qayta-qayta urinadi va keyin ham tugma shu manzilda turganini tekshirib turadi (bot.mjs, menyu).
+// Yangi internet manzili bazaga va bulutga yoziladi (manzil.mjs). Botning menyu tugmasi o'zgarmaydigan sahifada turadi,
+// bulut hali yangi manzilni olmagan bo'lsa tunnelning o'zida. Telegram qabul qilmasa, bot o'zi qayta-qayta urinadi
+// va keyin ham tugma to'g'ri manzilda turganini tekshirib turadi (bot.mjs, menyu).
 function yangiManzil(u) {
   if (u !== manzil) { manzil = u; db.kvYoz('url', u); log('internet manzili: ' + u); }
-  if (!arg.has('--botsiz')) bot.menyu(u); // server qayta yoqilganda ham: tugma tekshirib turilsin
+  dm?.yangi(u); // server qayta yoqilganda ham: tugma tekshirib turilsin
 }
 if (process.send) {
   // ishga.mjs ichida: tunnelni u ochadi, shuning uchun server yangilanib qayta yoqilganda ham manzil o'zgarmaydi
   process.on('message', (m) => {
     if (m?.url) yangiManzil(m.url);
-    if (m?.toxta) { bot.toxtat(); server.close(); db.yop?.(); process.exit(0); }
+    if (m?.toxta) { bot.toxtat(); dm?.toxtat(); server.close(); db.yop?.(); process.exit(0); }
   });
   process.on('disconnect', () => process.exit(0));
 } else if (!arg.has('--tunnelsiz')) {
