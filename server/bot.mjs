@@ -8,8 +8,13 @@ export const ROL_NOMI = { ...QISQA, rahbar: "rahbar (faqat ko'radi)" };
 const ALIFBO = 'abcdefghjkmnpqrstuvwxyz23456789';
 export const kodYasa = (n = 12) => [...randomBytes(n)].map((b) => ALIFBO[b % ALIFBO.length]).join('');
 
-export function bot(token, { db, ferma, tr, url, log, guruh }) {
+// Menyu tugmasi: yozilmasa avval daqiqada, 10 urinishdan keyin 5 daqiqada bir qayta yoziladi (to'xtovsiz);
+// yozilgandan keyin ham 10 daqiqada bir Telegram'dagi tugma tekshiriladi va boshqa manzilda bo'lsa tuzatiladi.
+const MENYU = { qayta: 60e3, keyin: 5 * 60e3, tekshir: 10 * 60e3 };
+
+export function bot(token, { db, ferma, tr, url, log, guruh, menyuVaqt = MENYU }) {
   let men = null, toxta = false;
+  let istak = null, yozilgan = null, urinish = 0, taymer = null; // menyu tugmasi: kerakli manzil, Telegram'ga yozilgani
   async function api(method, body) {
     let r; try { r = await fetch(`https://api.telegram.org/bot${token}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}), signal: AbortSignal.timeout(65000) }); }
     catch (e) { throw Object.assign(new Error(`Telegram'ga ulanib bo'lmadi: ${e.name}`), { tarmoq: true }); }
@@ -47,6 +52,28 @@ export function bot(token, { db, ferma, tr, url, log, guruh }) {
     return yubor(f.id, `Bu «${nomi}» fermasining Chorva daftari boti. Unda ishlash uchun fermaning egasidan taklif havolasini so'rang.`);
   }
 
+  function menyuRej(ms) { clearTimeout(taymer); if (!toxta) { taymer = setTimeout(menyuQara, ms); taymer.unref?.(); } }
+  async function menyuQara() {
+    const u = istak; if (toxta || !u) return;
+    try {
+      if (yozilgan === u) {
+        const b = await api('getChatMenuButton', {});
+        if (istak !== u) return;
+        if (b?.web_app?.url === u) { urinish = 0; return menyuRej(menyuVaqt.tekshir); }
+        log(`menyu tugmasi boshqa manzilda (${b?.web_app?.url ?? b?.type ?? "yo'q"}), qayta yoziladi`);
+      }
+      await api('setChatMenuButton', { menu_button: { type: 'web_app', text: tr('Chorva daftari'), web_app: { url: u } } });
+      if (istak !== u) return; // shu orada yangi manzil keldi: uni menyu() o'zi rejalashtirgan
+      yozilgan = u; urinish = 0; log('menyu tugmasi: ' + u);
+      menyuRej(menyuVaqt.tekshir);
+    } catch (e) {
+      if (istak !== u) return;
+      urinish++;
+      if (urinish === 1 || urinish % 10 === 0) log(`menyu tugmasi yangilanmadi (${urinish}-urinish), qayta uriniladi: ${e.message}`); // jurnal to'lib ketmasin
+      menyuRej(urinish < 10 ? menyuVaqt.qayta : menyuVaqt.keyin);
+    }
+  }
+
   async function aylan() {
     let offset = Number(db.kv('offset') ?? 0);
     while (!toxta) {
@@ -69,7 +96,8 @@ export function bot(token, { db, ferma, tr, url, log, guruh }) {
       aylan();
       return men;
     },
-    async menyu(manzil) { await api('setChatMenuButton', { menu_button: { type: 'web_app', text: tr('Chorva daftari'), web_app: { url: manzil } } }); log('menyu tugmasi: ' + manzil); },
-    toxtat() { toxta = true; },
+    // tunnelning yangi manzili: tugma unga o'tguncha va keyin ham shu manzilda tursin
+    menyu(manzil) { if (manzil === istak) return; istak = manzil; urinish = 0; menyuRej(0); },
+    toxtat() { toxta = true; clearTimeout(taymer); },
   };
 }

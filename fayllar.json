@@ -18,23 +18,48 @@
   },
   {
    "yol": "server/bot.mjs",
-   "sha256": "a77acfd51fe7f02fd44ea67a934e6bd83a5fd7d767e375c49abd9de058cb1cf8",
-   "hajm": 4608
+   "sha256": "d0a2a8269f3bf9eb874d3a3a092d2cc8edfc3050d1c2472381763d56653d48ea",
+   "hajm": 6197
+  },
+  {
+   "yol": "server/doimiy-ochir.cmd",
+   "sha256": "a38a921df6fde268e7f29b37083845fec1e0fde3323d661fe500396ad73b9248",
+   "hajm": 226
+  },
+  {
+   "yol": "server/doimiy-yoq.cmd",
+   "sha256": "56aefc27db3c913d1d7012e745877d14752782f33b91c68f152b6b4d36d8fc96",
+   "hajm": 217
+  },
+  {
+   "yol": "server/doimiy.ps1",
+   "sha256": "d06e7b9ed76fc1da496655f12c8c4575a2dc1c77fec57eecb0a447023c2a7dc9",
+   "hajm": 6232
   },
   {
    "yol": "server/ishga.mjs",
-   "sha256": "f0ec4cb3679d95f468e2ff795ee3d7925629fb725545d1cad3539e4564107442",
-   "hajm": 9640
+   "sha256": "c98f27f7c2f68298560eaa7371999404b64c68af607cb34e8d232f0d2baab29c",
+   "hajm": 12538
+  },
+  {
+   "yol": "server/jurnal.cmd",
+   "sha256": "4e2bf185cee857894b36866358b873c7ef923f99142ba37bc3a0fb5c34131fe4",
+   "hajm": 350
   },
   {
    "yol": "server/kod-yol.mjs",
-   "sha256": "50ffb0ef4c0548a36c25b6fef8de864f7c8e5cf869b13593a8a894d22b3eb71e",
-   "hajm": 714
+   "sha256": "f3f1455f0c2a1766bdc4fe10d67529f73c1b743095aca42ce4c6a62da7fd747c",
+   "hajm": 1159
+  },
+  {
+   "yol": "server/oqing.txt",
+   "sha256": "da54024345461212bfe7f905ecb843c4c9af0984566021e5db1ca8553c443024",
+   "hajm": 2224
   },
   {
    "yol": "server/server.mjs",
-   "sha256": "ac68fe63bf188bd5232fd3787785058503c6f95cd57674665b1b7baec6abfebd",
-   "hajm": 16023
+   "sha256": "3d1634679bd6a82b0c751a2cd2bd68b44952dc91788fb1899058d64e7f75a771",
+   "hajm": 15976
   },
   {
    "yol": "server/tunel.mjs",

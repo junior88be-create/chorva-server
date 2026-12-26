@@ -1,0 +1,35 @@
+CHORVA DAFTARI SERVERI
+
+Bu papka uydagi kompyuterda Telegram'dagi "Chorva daftari" ilovasining serveri bo'lib ishlaydi.
+Hech narsa o'rnatish kerak emas: node.exe va cloudflared.exe shu papkaning ichida.
+Server, ma'lumot, zaxiralar, jurnal va yangilanishlar - hammasi shu papkada turadi.
+Kerak: Windows 10 yoki 11 (64 bit) va doimiy internet.
+
+ISHGA TUSHIRISH (tavsiya etiladi)
+"Doimiy ishlashni yoqish.cmd" ni ikki marta bosing va administrator ruxsatiga "Ha" deng. Bu bir marta qilinadi.
+Server Windows vazifasi bo'lib, qora oynasiz ishlaydi:
+- kompyuter yoqilishi bilan o'zi ishga tushadi (Windows'ga kirish shart emas);
+- xato tufayli to'xtasa, 10 soniyada qayta yoqiladi; butunlay yopilib qolsa, 1 daqiqada qayta ochiladi.
+Server nima qilayotganini ko'rish: "Jurnalni ochish.cmd" (bu oyna faqat ko'rsatadi, yopsangiz ham server ishlayveradi).
+Bekor qilish: "Doimiy ishlashni bekor qilish.cmd" (server yana qora oynada ochiladi).
+
+QORA OYNADA ISHLATISH (eski usul)
+"Serverni ishga tushirish.cmd" ni ikki marta bosing. Bu usulda oyna yopilsa, server to'xtaydi.
+Server yashirin ishlab turganda bu oyna ochilsa, ikkinchi server ishga tushmaydi: oyna
+"server allaqachon ishlayapti" deb yozib kutib turadi. Uni yopsangiz bo'ladi.
+
+KOMPYUTER UXLAB QOLMASIN
+Sozlamalar > Tizim > Quvvat > Uyqu: Hech qachon. Uxlagan kompyuterda server ishlamaydi.
+
+YANGILANISH
+Server GitHub'dagi junior88be-create/chorva-server omboridan yangi versiyani 5 daqiqada bir o'zi tekshiradi
+va o'rnatadi. Yangi versiya ishlamasa, o'zi oldingisiga qaytadi. Siz hech narsa qilmaysiz.
+Jurnalda "yangilandi: ..." qatori chiqadi. Hozirgi versiya: versiya.json.
+Bu fayl va yuqoridagi .cmd fayllar ham yangilanish bilan o'zi yangilanadi ("Serverni ishga tushirish.cmd" dan tashqari).
+
+MUHIM
+- Bitta bot uchun faqat BITTA server ishlashi kerak (boshqa kompyuterda ham).
+- Ma'lumot "malumot" papkasida: chorva.db (ro'yxat, a'zolar), foto (rasmlar),
+  zaxira (har kungi zaxira nusxalar), server.log (jurnal), sozlama.json (bot kaliti - hech kimga bermang).
+- Har yoqilganda internet manzili o'zgaradi. Bot menyu tugmasini o'zi yangilaydi va 10 daqiqada bir
+  tekshirib turadi; telefondagi ilova ham yangi manzilni o'zi topadi.

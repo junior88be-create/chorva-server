@@ -4,13 +4,15 @@
 //  - GitHub'dagi ombordan (yangilanish.json) yangi versiyani 5 daqiqada bir tekshiradi: o'zgargan fayllarni yuklaydi,
 //    sha256 bilan solishtiradi, yangi nusxa ishga tushishini sinaydi va o'rniga qo'yadi.
 //    Yangi server 1 daqiqa ichida yiqilsa, oldingi versiyaga qaytaradi va o'sha versiyani boshqa olmaydi.
+//  - bir vaqtda faqat bitta nusxa ishlaydi: ikkinchisi (masalan, yashirin vazifa ishlab turganda qora oyna ochilsa) kutib turadi.
 // Ma'lumotga (malumot/) tegilmaydi. Hamma narsa shu papkaning ichida: boshqa diskka hech narsa yozilmaydi.
 import { fork, spawnSync } from 'node:child_process';
+import net from 'node:net';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tunel } from './tunel.mjs';
-import { fayllar, KOD, xesh } from './kod-yol.mjs';
+import { fayllar, KOD, xesh, YORDAMCHI } from './kod-yol.mjs';
 
 const arg = new Set(process.argv.slice(2));
 if (arg.has('--tekshir')) process.exit(0); // yangilanishdan oldin: fayl yuklanib, importlari ulanishini tekshirish
@@ -32,6 +34,50 @@ const versiyaYoz = (v) => writeFileSync(join(ILDIZ, 'versiya.json'), JSON.string
 const soz = oqi(join(DATA, 'sozlama.json'), null);
 if (!soz?.token) { log(`${join(DATA, 'sozlama.json')} topilmadi: server ma'lumoti ko'chirilmagan.`); process.exit(1); }
 const PORT = Number(process.env.PORT ?? soz.port ?? 8790);
+
+// ---------- Bitta nusxa ----------
+// Bitta bot uchun bitta server: yashirin (Windows vazifasi) va qora oynadagi nusxa birga ishlasa, ikkalasi ham buziladi.
+// Qulf: QULF portini band qilish (jarayon o'lsa, Windows uni o'zi bo'shatadi); qulf ulanganga "chorva-qulf" deb javob beradi,
+// shuning uchun portni boshqa dastur egallagan bo'lsa, bu bizning nusxa emasligi bilinadi va server baribir ishga tushadi.
+// Qulfi yo'q eski nusxa (1.7 va oldingi) esa server portidan taniladi.
+// Boshqa nusxa ishlayotgan bo'lsa, shu nusxa u to'xtaguncha kutadi va keyin o'rnini oladi.
+const QULF = Number(process.env.CHORVA_QULF_PORT ?? PORT - 1);
+const KUT = Number(process.env.CHORVA_QULF_KUT ?? 5000);
+const BELGI = 'chorva-qulf';
+let qulf = null;
+const qulfOl = () => new Promise((ok) => {
+  const s = net.createServer((c) => { c.on('error', () => {}); c.end(BELGI + '\n'); });
+  s.once('error', () => ok(false)); s.listen(QULF, '127.0.0.1', () => { qulf = s; ok(true); });
+});
+// port ochiq bo'lsa ulanadi; bilan: qulf javobini kutish (bizning nusxami)
+const ulan = (port, bilan) => new Promise((ok) => {
+  let m = ''; const c = net.connect(port, '127.0.0.1');
+  const tamom = (v) => { clearTimeout(t); c.destroy(); ok(v); }, t = setTimeout(() => tamom(false), 2000);
+  c.once('connect', () => { if (!bilan) tamom(true); });
+  c.on('data', (d) => { m += d; if (m.includes(BELGI)) tamom(true); });
+  c.once('end', () => tamom(m.includes(BELGI))); c.once('error', () => tamom(false));
+});
+async function navbat() {
+  for (let aytildi = false, begona = false; ; await new Promise((r) => setTimeout(r, KUT))) {
+    let boshqasi = false;
+    if (!(await qulfOl())) {
+      if (await ulan(QULF, true)) boshqasi = true;
+      else if (!begona) { begona = true; log(`${QULF}-portni boshqa dastur band qilgan: ikkinchi nusxa faqat server portidan tekshiriladi`); }
+    }
+    if (!boshqasi && !(await ulan(PORT))) return;
+    if (qulf) { qulf.close(); qulf = null; }
+    if (!aytildi) { aytildi = true; log("server allaqachon ishlayapti (yashirin yoki boshqa oynada). Bu nusxa kutib turadi va u to'xtasa o'rnini oladi; bu oynani yopsangiz ham bo'ladi."); }
+  }
+}
+
+// ---------- Ildizdagi yordamchi fayllar ----------
+// "Serverni ishga tushirish.cmd" ga tegilmaydi: u hozir ishlab turgan bo'lishi mumkin (cmd faylni o'qib boradi).
+function yordamchilar() {
+  for (const [s, n] of Object.entries(YORDAMCHI)) {
+    try { const b = readFileSync(join(ILDIZ, 'server', s)), f = join(ILDIZ, n); if (!existsSync(f) || !readFileSync(f).equals(b)) writeFileSync(f, b); }
+    catch (e) { if (e.code !== 'ENOENT') log(`${n} yozilmadi: ${e.message}`); }
+  }
+}
 
 // ---------- Server (bola jarayon) ----------
 let bola = null, url = null, yangilangan = 0;
@@ -61,7 +107,8 @@ function serverToxtat() {
 
 // ---------- Tunnel ----------
 let tun = null;
-if (!arg.has('--tunnelsiz')) {
+function tunnelOch() {
+  if (arg.has('--tunnelsiz')) return;
   const exe = [join(DATA, 'cloudflared.exe'), 'cloudflared'].find((x) => x === 'cloudflared' || existsSync(x));
   tun = tunel(exe, PORT, { log, yangiManzil(u) { url = u; if (bola?.tayyor) bola.send({ url }); } });
 }
@@ -142,6 +189,7 @@ async function yangilan() {
     versiyaYoz({ sha, sana: new Date().toISOString(), oldingi: v.sha ?? null, yomon: v.yomon ?? [] });
     log(`yangilandi: ${v.sha ? v.sha.slice(0, 7) : '?'} -> ${sha.slice(0, 7)} (${ozgargan.length} fayl o'zgardi${ketadi.length ? `, ${ketadi.length} fayl olib tashlandi` : ''})`);
     oxirgiXato = '';
+    yordamchilar();
     if (ozgargan.some((y) => y === 'server/ishga.mjs' || y === 'server/tunel.mjs' || y === 'server/kod-yol.mjs')) {
       log('ishga tushiruvchi ham yangilandi, qayta yoqiladi');
       tun?.toxtat();
@@ -157,7 +205,10 @@ async function yangilan() {
   } finally { band = false; }
 }
 
+await navbat();
+yordamchilar();
 const v0 = versiya();
 log(`Chorva daftari serveri ishga tushmoqda${v0.sha ? ` (versiya ${v0.sha.slice(0, 7)})` : ''}`);
+tunnelOch();
 serverYoq();
 setTimeout(() => { yangilan(); setInterval(yangilan, ORALIQ); }, BOSH);

@@ -199,11 +199,11 @@ setInterval(eslatma, 60e3);
 // Kompyuter yoqilganda internet hali ulanmagan bo'lishi mumkin: bot ulanguncha har 30 soniyada qayta urinadi.
 const botBoshla = () => bot.boshla().then((m) => log(`bot: @${m.username}`)).catch((e) => { log('bot ishga tushmadi, 30 soniyadan keyin qayta: ' + xavfsiz(e.message)); setTimeout(botBoshla, 30000); });
 if (!arg.has('--botsiz')) botBoshla();
-// Yangi internet manzili bazaga yoziladi va botning menyu tugmasiga qo'yiladi. Telegram qabul qilmasa, daqiqada bir qayta uriniladi.
-function yangiManzil(u, urinish = 0) {
-  if (urinish === 0) { manzil = u; db.kvYoz('url', u); log('internet manzili: ' + u); }
-  if (arg.has('--botsiz') || manzil !== u) return;
-  bot.menyu(u).catch((e) => { log('menyu tugmasi yozilmadi: ' + xavfsiz(e.message)); if (urinish < 10) setTimeout(() => yangiManzil(u, urinish + 1), 60e3); });
+// Yangi internet manzili bazaga yoziladi va botning menyu tugmasiga qo'yiladi. Telegram qabul qilmasa, bot o'zi
+// qayta-qayta urinadi va keyin ham tugma shu manzilda turganini tekshirib turadi (bot.mjs, menyu).
+function yangiManzil(u) {
+  if (u !== manzil) { manzil = u; db.kvYoz('url', u); log('internet manzili: ' + u); }
+  if (!arg.has('--botsiz')) bot.menyu(u); // server qayta yoqilganda ham: tugma tekshirib turilsin
 }
 if (process.send) {
   // ishga.mjs ichida: tunnelni u ochadi, shuning uchun server yangilanib qayta yoqilganda ham manzil o'zgarmaydi
